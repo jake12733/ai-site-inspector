@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 사이트 점검기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{--bg:#0f1117;--card:#181b24;--line:#2a2f3d;--ink:#eceae4;--mute:#8d93a3;--acc:#7c74ff;--ok:#3ecf8e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard Variable',system-ui,sans-serif;background:radial-gradient(1200px 600px at 70% -10%,#262a52 0,transparent 60%),var(--bg);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
+.wrap{max-width:860px;margin:0 auto;padding:48px 20px 60px}
+h1{font-size:30px;letter-spacing:-.03em}h1 span{color:var(--acc)}
+.sub{color:var(--mute);margin-top:8px;font-size:15px;line-height:1.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;margin-top:26px}
+label{display:block;font-size:13px;color:var(--mute);margin:16px 0 6px}
+label:first-child{margin-top:0}
+input,select{width:100%;height:50px;border-radius:14px;border:1px solid var(--line);background:#11141b;color:var(--ink);padding:0 16px;font:inherit;font-size:15px;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+.row{display:grid;grid-template-columns:1fr auto;gap:10px}
+.btn{height:50px;border:0;border-radius:14px;padding:0 20px;font:inherit;font-weight:700;cursor:pointer;background:#262a38;color:var(--ink);white-space:nowrap}
+.go{width:100%;height:60px;margin-top:22px;background:linear-gradient(135deg,#8b84ff,#5d55f0);font-size:17px;color:#fff;box-shadow:0 14px 40px -14px rgba(124,116,255,.8)}
+.go:disabled{opacity:.5;cursor:wait}
+details{margin-top:16px}summary{cursor:pointer;color:var(--mute);font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check{display:flex;align-items:center;gap:8px;margin-top:14px;color:var(--mute);font-size:14px}.check input{width:18px;height:18px}
+.hint{font-size:12.5px;color:var(--mute);margin-top:6px;line-height:1.5}.hint a{color:var(--acc)}
+#log{margin-top:18px;background:#0b0d12;border:1px solid var(--line);border-radius:16px;padding:16px;height:300px;overflow:auto;font:13px/1.7 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;display:none}
+.done{display:none;margin-top:18px;background:#13261d;border:1px solid #23533b;border-radius:16px;padding:18px}
+.done b{font-size:18px}.done p{color:#b7d7c6;margin-top:6px;font-size:14px}
+.done a{display:inline-block;margin-top:12px;background:var(--ok);color:#06140d;font-weight:700;padding:12px 20px;border-radius:12px;text-decoration:none}
+.err{display:none;margin-top:18px;background:#2a1517;border:1px solid #5a2a2e;border-radius:16px;padding:16px;color:#ffb4b4}
+#past a{display:block;color:var(--ink);text-decoration:none;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}#past a:hover{color:var(--acc)}
+.steps{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.steps span{font-size:12.5px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:5px 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI <span>사이트 점검기</span></h1>
+  <p class="sub">사이트 주소만 넣으면 AI가 코드를 하나씩 읽고, 버튼을 직접 눌러보며 문제를 찾아요.<br>문제마다 원인 · 해결책 · <b>AI에게 그대로 붙여넣을 수정 프롬프트</b>까지 만들어 드려요.</p>
+  <div class="steps"><span>① 페이지 방문</span><span>② 코드 수집</span><span>③ 버튼 하나씩 클릭</span><span>④ 모바일 점검</span><span>⑤ Claude 분석</span><span>⑥ 보고서 + 프롬프트</span></div>
+
+  <div class="card">
+    <label for="url">점검할 사이트 주소</label>
+    <input id="url" placeholder="https://example.com" autocomplete="url">
+
+    <label for="key">Claude API 키 <span style="opacity:.7">(sk-ant-로 시작)</span></label>
+    <div class="row"><input id="key" type="password" placeholder="sk-ant-..." autocomplete="off"><button class="btn" id="loadModels" type="button">모델 불러오기</button></div>
+    <p class="hint">키는 <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>에서 발급해요. 키는 이 PC 안에서만 쓰이고 파일에 저장되지 않아요. 비워두면 AI 없이 자동 점검만 해요.</p>
+    <label class="check"><input type="checkbox" id="remember"> 이 PC 브라우저에 키 기억하기</label>
+
+    <label for="model">Claude 모델</label>
+    <select id="model"><option value="">키를 넣고 '모델 불러오기'를 누르세요 (자동 선택)</option></select>
+
+    <details>
+      <summary>고급 설정</summary>
+      <div class="grid">
+        <div><label for="pages">방문할 최대 페이지 수</label><input id="pages" type="number" min="1" max="30" value="6"></div>
+        <div><label for="clicks">페이지당 눌러볼 버튼 수</label><input id="clicks" type="number" min="1" max="150" value="30"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="show"> 점검하는 브라우저 창 보기 (AI가 누르는 모습을 직접 확인)</label>
+      <p class="hint">안전을 위해 '삭제·결제·로그아웃·탈퇴·초기화' 같은 버튼은 누르지 않아요.</p>
+    </details>
+
+    <button class="btn go" id="go">🔍 점검 시작</button>
+    <div id="log"></div>
+    <div class="done" id="done"><b id="doneTitle"></b><p id="doneSum"></p><a id="doneLink" target="_blank">📄 보고서 열기</a></div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card"><b>지난 보고서</b><div id="past" style="margin-top:8px"><p class="hint">아직 없어요</p></div></div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const saved = localStorage.getItem('inspector-key');
+if (saved) { $('#key').value = saved; $('#remember').checked = true; }
+$('#url').value = localStorage.getItem('inspector-url') || '';
+
+async function loadModels() {
+  const apiKey = $('#key').value.trim();
+  if (!apiKey) return alert('API 키를 먼저 넣어주세요');
+  $('#loadModels').textContent = '불러오는 중…';
+  try {
+    const r = await fetch('/api/models', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ apiKey }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    $('#model').innerHTML = j.models.map((m) => `<option value="${m.id}" ${m.id === j.default ? 'selected' : ''}>${m.name} (${m.id})</option>`).join('');
+  } catch (e) { alert('모델을 불러오지 못했어요: ' + e.message); }
+  $('#loadModels').textContent = '모델 불러오기';
+}
+$('#loadModels').onclick = loadModels;
+
+function logLine(t) { const L = $('#log'); L.style.display = 'block'; L.textContent += t + '\n'; L.scrollTop = L.scrollHeight; }
+
+let es = null;
+function listen() {
+  es?.close();
+  es = new EventSource('/api/events');
+  es.onmessage = (m) => {
+    const ev = JSON.parse(m.data);
+    if (ev.type === 'log') logLine(ev.text);
+    if (ev.type === 'done') {
+      $('#go').disabled = false; $('#go').textContent = '🔍 다시 점검';
+      $('#done').style.display = 'block';
+      $('#doneTitle').textContent = `점검 완료 · 점수 ${ev.score ?? '-'} / 100 · 문제 ${ev.issues}개`;
+      $('#doneSum').textContent = ev.summary || '';
+      $('#doneLink').href = ev.report;
+      window.open(ev.report, '_blank');
+      es.close(); loadPast();
+    }
+    if (ev.type === 'error') { $('#go').disabled = false; $('#go').textContent = '🔍 점검 시작'; $('#err').style.display = 'block'; $('#err').textContent = '❌ ' + ev.text; es.close(); }
+  };
+}
+
+$('#go').onclick = async () => {
+  const url = $('#url').value.trim();
+  if (!url) return alert('사이트 주소를 넣어주세요');
+  const apiKey = $('#key').value.trim();
+  if ($('#remember').checked && apiKey) localStorage.setItem('inspector-key', apiKey); else localStorage.removeItem('inspector-key');
+  localStorage.setItem('inspector-url', url);
+  $('#log').textContent = ''; $('#done').style.display = 'none'; $('#err').style.display = 'none';
+  $('#go').disabled = true; $('#go').textContent = '점검 중… (몇 분 걸려요)';
+  const r = await fetch('/api/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url, apiKey, model: $('#model').value, maxPages: $('#pages').value, maxClicks: $('#clicks').value, showBrowser: $('#show').checked }) });
+  const j = await r.json();
+  if (!r.ok) { $('#go').disabled = false; $('#go').textContent = '🔍 점검 시작'; return alert(j.error); }
+  listen();
+};
+
+async function loadPast() {
+  const j = await (await fetch('/api/reports')).json();
+  if (j.items.length) $('#past').innerHTML = j.items.map((x) => `<a href="${x.href}" target="_blank">📄 ${x.name}</a>`).join('');
+}
+loadPast();
+</script>
+</body>
+</html>
