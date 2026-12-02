@@ -43,17 +43,18 @@ export async function crawl(startUrl, opts = {}, log = () => {}) {
     locale: 'ko-KR',
     userAgent: undefined,
   });
-  // 새 탭/팝업은 기록만 하고 닫기
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+
+  // 새 탭/팝업(target=_blank 등)은 기록만 하고 닫기 — 점검용 메인 탭은 절대 닫지 않음
   context.on('page', async (p) => {
+    if (p === page) return;
     try {
       await p.waitForLoadState('domcontentloaded', { timeout: 5000 }).catch(() => {});
       result.popups.push({ url: p.url() });
       await p.close();
     } catch {}
   });
-
-  const page = await context.newPage();
-  page.setDefaultTimeout(8000);
 
   // ---- 이벤트 수집 ----
   const events = [];       // 현재 페이지 기준 이벤트 로그
