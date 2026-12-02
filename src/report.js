@@ -13,7 +13,7 @@ export function renderReport(raw, analysis, findings) {
   const score = Number.isFinite(+analysis.score) ? Math.round(+analysis.score) : null;
   const scoreColor = score === null ? '#888' : score >= 85 ? '#3e9b73' : score >= 65 ? '#e2a336' : score >= 40 ? '#f76b15' : '#e5484d';
   const totalClicks = raw.pages.reduce((a, p) => a + p.clicks.length, 0);
-  const modeLabel = analysis.mode === 'ai' ? `Claude AI 분석 (${esc(analysis.model || '')})` : analysis.mode === 'rules+review' ? '자동 점검 + AI 코드 리뷰' : '자동 점검 (AI 없이)';
+  const modeLabel = analysis.mode === 'ai' ? `Claude AI 분석${analysis.model ? ` (${esc(analysis.model)})` : ''}` : analysis.mode === 'rules+review' ? '자동 점검 + AI 코드 리뷰' : '자동 점검 (AI 없이)';
 
   const issueCards = issues.map((x) => `
   <article class="issue" data-sev="${x.severity}">
