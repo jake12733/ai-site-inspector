@@ -1,0 +1,18 @@
+{
+  "name": "ai-site-inspector",
+  "version": "1.0.0",
+  "description": "사이트 주소를 넣으면 AI(Claude)가 코드를 읽고 버튼을 직접 눌러보며 문제를 찾고, 해결책과 AI에게 줄 수정 프롬프트까지 만들어 주는 PC 프로그램",
+  "type": "module",
+  "main": "server.js",
+  "bin": { "ai-site-inspector": "cli.js" },
+  "scripts": {
+    "start": "node server.js",
+    "inspect": "node cli.js",
+    "setup": "npx playwright install chromium"
+  },
+  "engines": { "node": ">=18.17" },
+  "dependencies": {
+    "playwright": "^1.48.0"
+  },
+  "license": "MIT"
+}
