@@ -214,7 +214,10 @@ export async function crawl(startUrl, opts = {}, log = () => {}) {
       // SNS 등 외부 사이트는 로봇 접근을 막아 401/403/429/999를 주는 경우가 많아 '깨진 링크'로 보지 않음
       if (st >= 400 && !(external && [400, 401, 403, 405, 429, 999].includes(st))) result.brokenLinks.push({ href: l.href, status: st, text: l.text, from: l.from });
     } catch (e) {
-      result.brokenLinks.push({ href: l.href, status: 'ERR', error: firstLine(e.message), text: l.text, from: l.from });
+      const msg = firstLine(e.message);
+      const external = safeOrigin(l.href) !== origin;
+      // 외부 사이트는 주소가 없거나 접속 거부·인증서 오류일 때만 깨진 링크로 봄 (헤더 과다·시간 초과 등은 확인 불가로 처리)
+      if (!external || /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|CERT|SSL|certificate/i.test(msg)) result.brokenLinks.push({ href: l.href, status: 'ERR', error: msg, text: l.text, from: l.from });
     }
   });
 
