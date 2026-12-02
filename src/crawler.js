@@ -209,7 +209,10 @@ export async function crawl(startUrl, opts = {}, log = () => {}) {
     try {
       let r = await context.request.head(l.href, { timeout: 10_000, failOnStatusCode: false, maxRedirects: 5 });
       if (r.status() === 405 || r.status() === 403 || r.status() === 501) r = await context.request.get(l.href, { timeout: 12_000, failOnStatusCode: false, maxRedirects: 5 });
-      if (r.status() >= 400) result.brokenLinks.push({ href: l.href, status: r.status(), text: l.text, from: l.from });
+      const st = r.status();
+      const external = safeOrigin(l.href) !== origin;
+      // SNS 등 외부 사이트는 로봇 접근을 막아 401/403/429/999를 주는 경우가 많아 '깨진 링크'로 보지 않음
+      if (st >= 400 && !(external && [400, 401, 403, 405, 429, 999].includes(st))) result.brokenLinks.push({ href: l.href, status: st, text: l.text, from: l.from });
     } catch (e) {
       result.brokenLinks.push({ href: l.href, status: 'ERR', error: firstLine(e.message), text: l.text, from: l.from });
     }
@@ -276,11 +279,24 @@ function collectClickables() {
     }
     return parts.join(' > ');
   };
+  // 화면에 실제로 보이는지 (숨겨진 모바일 메뉴·닫힌 팝업 안 버튼은 제외)
+  const hiddenByAncestor = (el) => {
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') return true;
+      if (s.clipPath && /inset\([^)]*100%/.test(s.clipPath)) return true;
+      if (a.hasAttribute('hidden') || a.getAttribute('aria-hidden') === 'true' || a.inert) return true;
+      if (a.tagName === 'DIALOG' && !a.open) return true;
+    }
+    return false;
+  };
   document.querySelectorAll(sel).forEach((el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     if (r.width < 2 || r.height < 2 || cs.visibility === 'hidden' || cs.display === 'none' || el.disabled) return;
-    if (el.closest('[aria-hidden="true"]')) return;
+    if (cs.pointerEvents === 'none') return;
+    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+    if (hiddenByAncestor(el)) return;
     const label = (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('alt') || el.querySelector('img')?.alt || '').replace(/\s+/g, ' ').trim().slice(0, 60);
     const href = el.tagName === 'A' ? el.href : null;
     const key = (href || '') + '|' + label + '|' + el.tagName;
