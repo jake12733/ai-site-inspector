@@ -1,0 +1,33 @@
+name: test
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-fund --no-audit
+      - run: npx playwright install --with-deps chromium
+      - name: syntax check
+        run: for f in cli.js server.js src/*.js; do node --check "$f" || exit 1; done
+      - name: crawl test (no AI)
+        run: node cli.js https://jake12733.github.io/risewithmore/ --no-ai --pages 3 --clicks 12
+      - name: pipeline test (mock AI)
+        run: node cli.js https://jake12733.github.io/risewithmore/v1.html --mock-ai --pages 1 --clicks 8
+      - name: server smoke test
+        run: |
+          NO_OPEN=1 node server.js &
+          sleep 3
+          curl -sf http://127.0.0.1:4777/ | head -c 300; echo
+          curl -sf http://127.0.0.1:4777/api/reports; echo
+          curl -s -o /dev/null -w "%{http_code}\n" -H "Host: evil.example" http://127.0.0.1:4777/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: reports/
